@@ -1,0 +1,208 @@
+# tech-store<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tech Store</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f4f6f9; color: #333; }
+    header { padding: 16px; background: #fff; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .filter-btn { padding: 8px 16px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 6px; }
+    .filter-btn.active { background: #007bff; color: #fff; border-color: #007bff; }
+    #productsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; padding: 20px; }
+    .product-card { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .product-image { font-size: 40px; text-align: center; margin-bottom: 12px; }
+    .product-category { font-size: 12px; color: #888; text-transform: uppercase; }
+    .product-title { font-weight: bold; margin: 6px 0 8px; }
+    .product-description { font-size: 14px; color: #555; margin-bottom: 12px; line-height: 1.4; }
+    .product-footer { display: flex; justify-content: space-between; align-items: center; }
+    .product-price { font-weight: bold; color: #222; }
+    .add-to-cart { padding: 8px 16px; background: #007bff; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    .add-to-cart:hover { background: #0056b3; }
+
+    /* Корзина */
+    .cart-trigger { padding: 8px 16px; background: #dc3545; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    #cartModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+    #cartModal.active { display: flex; align-items: center; justify-content: center; }
+    .modal-content { background: #fff; width: 90%; max-width: 500px; padding: 24px; border-radius: 12px; max-height: 80vh; overflow-y: auto; }
+    .cart-item { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #eee; }
+    .cart-item:last-child { border-bottom: none; }
+    .cart-item-image { font-size: 32px; align-self: center; }
+    .cart-item-info { flex: 1; }
+    .remove-item { color: #dc3545; background: none; border: none; cursor: pointer; padding: 4px; }
+    .cart-total-block { margin-top: 16px; display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; }
+    .checkout-btn { width: 100%; padding: 12px; background: #28a745; color: #fff; border: none; border-radius: 8px; cursor: pointer; margin-top: 16px; font-size: 16px; }
+    .empty-cart { text-align: center; padding: 30px; color: #888; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h2>Tech Store</h2>
+    <button class="cart-trigger" onclick="toggleCart()">
+      Корзина (<span id="cartCount">0</span>)
+    </button>
+  </header>
+
+  <div class="filters">
+    <button class="filter-btn active" onclick="filterProducts('all', this)">Все</button>
+    <button class="filter-btn" onclick="filterProducts('phones', this)">Смартфоны</button>
+    <button class="filter-btn" onclick="filterProducts('laptops', this)">Ноутбуки</button>
+    <button class="filter-btn" onclick="filterProducts('audio', this)">Аудио</button>
+    <button class="filter-btn" onclick="filterProducts('accessories', this)">Аксессуары</button>
+  </div>
+
+  <main id="productsGrid"></main>
+
+  <!-- Модальное окно корзины -->
+  <div id="cartModal">
+    <div class="modal-content">
+      <h3>Корзина</h3>
+      <div id="cartItems"></div>
+      <div id="cartTotal" class="cart-total-block" style="display:none;">
+        <span>Итого:</span>
+        <span id="totalPrice">0 ₽</span>
+      </div>
+      <button id="checkoutBtn" class="checkout-btn" style="display:none;" onclick="checkout()">Оформить заказ</button>
+      <button onclick="toggleCart()" style="margin-top:12px; width:100%; padding:8px; background:#eee; border:none; border-radius:6px; cursor:pointer;">Закрыть</button>
+    </div>
+  </div>
+
+<script>
+    const products = [
+        { id: 1, title: 'iPhone 15 Pro', category: 'phones', price: 89990, description: 'Флагманский смартфон с чипом A17 Pro', emoji: '📱' },
+        { id: 2, title: 'Samsung Galaxy S24', category: 'phones', price: 79990, description: 'Мощный Android смартфон с AI функциями', emoji: '📱' },
+        { id: 3, title: 'MacBook Pro 14"', category: 'laptops', price: 149990, description: 'Профессиональный ноутбук с чипом M3', emoji: '💻' },
+        { id: 4, title: 'Dell XPS 15', category: 'laptops', price: 129990, description: 'Мощный ноутбук для работы и творчества', emoji: '💻' },
+        { id: 5, title: 'AirPods Pro 2', category: 'audio', price: 24990, description: 'Беспроводные наушники с шумоподавлением', emoji: '🎧' },
+        { id: 6, title: 'Sony WH-1000XM5', category: 'audio', price: 34990, description: 'Премиальные наушники с лучшим шумоподавлением', emoji: '🎧' },
+        { id: 7, title: 'Apple Watch Ultra', category: 'accessories', price: 79990, description: 'Прочные умные часы для активного образа жизни', emoji: '⌚' },
+        { id: 8, title: 'iPad Air', category: 'accessories', price: 59990, description: 'Универсальный планшет для работы и развлечений', emoji: '📱' }
+    ];
+
+    let cart = JSON.parse(localStorage.getItem('techstore_cart')) || [];
+    let currentFilter = 'all';
+
+    function renderProducts(filter = 'all') {
+        const grid = document.getElementById('productsGrid');
+        if (!grid) return;
+        const filtered = filter === 'all' ? products : products.filter(p => p.category === filter);
+
+        grid.innerHTML = filtered.map(product => `
+            <div class="product-card">
+                <div class="product-image">${product.emoji}</div>
+                <div class="product-info">
+                    <div class="product-category">${getCategoryName(product.category)}</div>
+                    <div class="product-title">${product.title}</div>
+                    <div class="product-description">${product.description}</div>
+                    <div class="product-footer">
+                        <div class="product-price">${product.price.toLocaleString()} ₽</div>
+                        <button class="add-to-cart" onclick="addToCart(${product.id})">В корзину</button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function getCategoryName(category) {
+        const names = { phones: 'Смартфоны', laptops: 'Ноутбуки', audio: 'Аудио', accessories: 'Аксессуары' };
+        return names[category] || category;
+    }
+
+    function filterProducts(category, btnElement) {
+        currentFilter = category;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        if (btnElement) btnElement.classList.add('active');
+        renderProducts(category);
+    }
+
+    function addToCart(productId) {
+        const product = products.find(p => p.id === productId);
+        if (!product) return;
+        const existingItem = cart.find(item => item.id === productId);
+
+        if (existingItem) {
+            existingItem.quantity++;
+        } else {
+            cart.push({ ...product, quantity: 1 });
+        }
+        updateCart();
+    }
+
+    function changeQuantity(productId, delta) {
+        const item = cart.find(i => i.id === productId);
+        if (!item) return;
+
+        item.quantity += delta;
+        if (item.quantity <= 0) {
+            removeFromCart(productId);
+        } else {
+            updateCart();
+        }
+    }
+
+    function removeFromCart(productId) {
+        cart = cart.filter(item => item.id !== productId);
+        updateCart();
+    }
+
+    function updateCart() {
+        localStorage.setItem('techstore_cart', JSON.stringify(cart));
+
+        const cartCount = document.getElementById('cartCount');
+        const cartItems = document.getElementById('cartItems');
+        const cartTotal = document.getElementById('cartTotal');
+        const totalPrice = document.getElementById('totalPrice');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+
+        if (!cartCount || !cartItems) return; // защита, если модального окна ещё нет
+
+        const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+        cartCount.textContent = totalItems;
+
+        if (cart.length === 0) {
+            cartItems.innerHTML = '<div class="empty-cart">Корзина пуста</div>';
+            if (cartTotal) cartTotal.style.display = 'none';
+            if (checkoutBtn) checkoutBtn.style.display = 'none';
+        } else {
+            cartItems.innerHTML = cart.map(item => `
+                <div class="cart-item">
+                    <div class="cart-item-image">${item.emoji}</div>
+                    <div class="cart-item-info">
+                        <div class="cart-item-title">${item.title}</div>
+                        <div class="cart-item-price">${(item.price * item.quantity).toLocaleString()} ₽</div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <button onclick="changeQuantity(${item.id}, -1)" style="padding: 4px 10px; cursor: pointer;">-</button>
+                        <span>${item.quantity}</span>
+                        <button onclick="changeQuantity(${item.id}, 1)" style="padding: 4px 10px; cursor: pointer;">+</button>
+                    </div>
+                    <button class="remove-item" onclick="removeFromCart(${item.id})">✕</button>
+                </div>
+            `).join('');
+
+            const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            if (totalPrice) totalPrice.textContent = total.toLocaleString() + ' ₽';
+            if (cartTotal) cartTotal.style.display = 'flex';
+            if (checkoutBtn) checkoutBtn.style.display = 'block';
+        }
+    }
+
+    function toggleCart() {
+        const modal = document.getElementById('cartModal');
+        if (modal) modal.classList.toggle('active');
+    }
+
+    function checkout() {
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        alert('Спасибо за заказ! Сумма: ' + total.toLocaleString() + ' ₽');
+        cart = [];
+        updateCart();
+        toggleCart();
+    }
+
+    renderProducts();
+    updateCart();
+</script>
+</body>
+</html>
